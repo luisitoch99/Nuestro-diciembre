@@ -439,5 +439,4 @@
   document.addEventListener("visibilitychange", revisar);
 
   pintar();
-  if (!usuario) pedirNombre();
 })();
