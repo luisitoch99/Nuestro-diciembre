@@ -2,8 +2,12 @@
   const $ = (id) => document.getElementById(id);
   const SVG = "http://www.w3.org/2000/svg";
   const prueba = CONFIG.fechaDePrueba;
-  // El modo prueba guarda aparte, para no marcar nada como abierto de verdad.
-  const CLAVE = "diciembre-" + CONFIG.anio + (prueba ? "-prueba-" + prueba : "");
+  // Cada usuario tiene su propio progreso. El modo prueba guarda aparte.
+  const BASE = "diciembre-" + CONFIG.anio + (prueba ? "-prueba-" + prueba : "");
+  let usuario = "";
+  try { usuario = localStorage.getItem(BASE + "-usuario") || ""; } catch (e) { /* modo privado */ }
+  const clave = () => BASE + "-" + usuario.toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 
   // Fecha de hoy en hora de Ecuador, como "2026-12-01"
   function hoy() {
@@ -19,11 +23,11 @@
   // abiertas = { "1": "2026-12-01", ... }  (día de la carta : cuándo se abrió)
   let memoria = {};
   function leer() {
-    try { return JSON.parse(localStorage.getItem(CLAVE)) || memoria; } catch (e) { return memoria; }
+    try { return JSON.parse(localStorage.getItem(clave())) || {}; } catch (e) { return memoria; }
   }
   function guardar(abiertas) {
     memoria = abiertas;
-    try { localStorage.setItem(CLAVE, JSON.stringify(abiertas)); } catch (e) { /* modo privado */ }
+    try { localStorage.setItem(clave(), JSON.stringify(abiertas)); } catch (e) { /* modo privado */ }
   }
 
   let temporizador;
@@ -35,6 +39,202 @@
     temporizador = setTimeout(() => a.classList.remove("visible"), 2800);
   }
 
+  // ---------- piezas para armar pantallas ----------
+  function crear(tipo, clase, texto) {
+    const el = document.createElement(tipo);
+    if (clase) el.className = clase;
+    if (texto !== undefined) el.textContent = texto;
+    if (tipo === "button") el.type = "button";
+    return el;
+  }
+  const dialogo = $("carta");
+  const zona = crear("div", "juego");
+  const responder = crear("button", "responder", "Responderle por WhatsApp 💬");
+  dialogo.prepend(zona);
+  dialogo.insertBefore(responder, $("cerrar"));
+  const PARTES = ["icono", "fecha", "titulo", "texto", "firma"];
+
+  let relojes = [];
+  const luego = (f, ms) => relojes.push(setTimeout(f, ms));
+  function limpiar() { relojes.forEach(clearTimeout); relojes = []; }
+
+  // ---------- los 5 juegos ----------
+  const JUEGOS = {
+    caja(area, pista, ganar) {
+      pista.textContent = "Toca la caja 5 veces para romper la envoltura";
+      const b = crear("button", "caja", "🎁");
+      let n = 0;
+      b.onclick = () => {
+        if (n >= 5) return;
+        n++;
+        b.style.fontSize = 5 + n * 0.7 + "rem";
+        b.classList.remove("sacudir");
+        void b.offsetWidth;
+        b.classList.add("sacudir");
+        pista.textContent = n < 5 ? "¡Otra vez! Faltan " + (5 - n) : "¡Se abrió!";
+        if (n === 5) { b.textContent = "💥"; luego(ganar, 600); }
+      };
+      area.append(b);
+    },
+
+    rascar(area, pista, ganar) {
+      pista.textContent = "Raspa con el dedo para descubrirlo";
+      const marco = crear("div", "rasca");
+      const lienzo = crear("canvas");
+      lienzo.width = 260; lienzo.height = 180;
+      marco.append(crear("span", "", "💝"), lienzo);
+      area.append(marco);
+      const c = lienzo.getContext("2d");
+      c.fillStyle = "#c9a45c"; c.fillRect(0, 0, 260, 180);
+      c.fillStyle = "#2b2540"; c.font = "600 20px sans-serif"; c.textAlign = "center";
+      c.fillText("Raspa aquí ✨", 130, 96);
+      c.globalCompositeOperation = "destination-out";
+      let raspando = false, listo = false;
+      function raspar(e) {
+        if (!raspando || listo) return;
+        const r = lienzo.getBoundingClientRect();
+        c.beginPath();
+        c.arc((e.clientX - r.left) * 260 / r.width, (e.clientY - r.top) * 180 / r.height, 24, 0, 7);
+        c.fill();
+        const px = c.getImageData(0, 0, 260, 180).data;
+        let vacios = 0, total = 0;
+        for (let i = 3; i < px.length; i += 64) { total++; if (px[i] === 0) vacios++; }
+        if (vacios / total > 0.5) { listo = true; lienzo.style.opacity = 0; luego(ganar, 900); }
+      }
+      lienzo.onpointerdown = (e) => { raspando = true; lienzo.setPointerCapture(e.pointerId); raspar(e); };
+      lienzo.onpointermove = raspar;
+      lienzo.onpointerup = lienzo.onpointercancel = () => (raspando = false);
+    },
+
+    atrapar(area, pista, ganar) {
+      pista.textContent = "Atrapa mi corazón 5 veces";
+      const campo = crear("div", "campo");
+      const b = crear("button", "corredor", "💖");
+      let n = 0;
+      function mover() {
+        b.style.left = Math.random() * 78 + "%";
+        b.style.top = Math.random() * 72 + "%";
+      }
+      function huir() { if (n < 5) { mover(); luego(huir, 1100); } }
+      b.onclick = () => {
+        if (n >= 5) return;
+        n++;
+        pista.textContent = n < 5 ? "Llevas " + n + " de 5" : "¡Es todo tuyo!";
+        if (n < 5) mover(); else luego(ganar, 700);
+      };
+      campo.append(b);
+      area.append(campo);
+      huir();
+    },
+
+    memoria(area, pista, ganar) {
+      pista.textContent = "Encuentra las 3 parejas";
+      const mesa = crear("div", "mesa");
+      const fichas = ["💛", "🌹", "⭐", "💛", "🌹", "⭐"].sort(() => Math.random() - 0.5);
+      let primera = null, parejas = 0, espera = false;
+      fichas.forEach((f) => {
+        const b = crear("button", "ficha", "?");
+        b.onclick = () => {
+          if (espera || b.textContent !== "?") return;
+          b.textContent = f;
+          if (!primera) { primera = b; return; }
+          const a = primera;
+          primera = null;
+          if (a.textContent === f) {
+            if (++parejas === 3) { pista.textContent = "¡Perfecto!"; luego(ganar, 800); }
+          } else {
+            espera = true;
+            luego(() => { a.textContent = b.textContent = "?"; espera = false; }, 800);
+          }
+        };
+        mesa.append(b);
+      });
+      area.append(mesa);
+    },
+
+    mantener(area, pista, ganar) {
+      pista.textContent = "Mantén presionado el corazón hasta llenarlo";
+      const b = crear("button", "latir", "❤️");
+      const barra = crear("progress");
+      barra.max = 100; barra.value = 0;
+      let apretando = false, listo = false;
+      function llenar() {
+        if (!apretando || listo) return;
+        barra.value += 2;
+        b.style.transform = "scale(" + (1 + barra.value / 180) + ")";
+        if (barra.value >= 100) { listo = true; pista.textContent = "¡Lleno de amor!"; luego(ganar, 600); }
+        else luego(llenar, 50);
+      }
+      const empezar = () => { if (!apretando && !listo) { apretando = true; llenar(); } };
+      const soltar = () => {
+        if (listo) return;
+        limpiar();
+        apretando = false; barra.value = 0; b.style.transform = "";
+      };
+      b.onpointerdown = empezar;
+      b.onpointerup = b.onpointerleave = b.onpointercancel = soltar;
+      b.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); empezar(); } };
+      b.onkeyup = soltar;
+      b.oncontextmenu = (e) => e.preventDefault();
+      area.append(b, barra);
+    }
+  };
+  // Días especiales con juego fijo; los demás van rotando
+  const FIJOS = { 1: "caja", 6: "atrapar", 20: "memoria", 25: "rascar", 31: "mantener" };
+  const juegoDe = (dia) => FIJOS[dia] || Object.keys(JUEGOS)[dia % 5];
+
+  function lluvia(icono) {
+    for (let i = 0; i < 28; i++) {
+      const s = crear("span", "lluvia", [icono, "💛", "✨"][i % 3]);
+      s.style.left = Math.random() * 100 + "vw";
+      s.style.animationDelay = Math.random() * 0.9 + "s";
+      dialogo.append(s);
+      setTimeout(() => s.remove(), 3600);
+    }
+  }
+
+  function mostrarCarta(carta) {
+    limpiar();
+    zona.hidden = true;
+    zona.replaceChildren();
+    PARTES.forEach((id) => ($(id).hidden = false));
+    responder.hidden = false;
+    $("icono").textContent = carta.icono;
+    $("fecha").textContent = carta.dia + " de diciembre, para " + CONFIG.paraQuien;
+    $("titulo").textContent = carta.titulo;
+    $("texto").textContent = carta.texto;
+    $("firma").textContent = CONFIG.firma;
+    responder.onclick = () => window.open("https://wa.me/?text=" + encodeURIComponent(
+      "Abrí el regalo del " + carta.dia + " de diciembre (" + carta.titulo + ") " + carta.icono + " y quiero decirte: "
+    ), "_blank");
+    dialogo.scrollTop = 0;
+  }
+
+  function jugar(carta) {
+    limpiar();
+    PARTES.forEach((id) => ($(id).hidden = true));
+    responder.hidden = true;
+    zona.hidden = false;
+    const titulo = crear("h2", "", "Regalo del " + carta.dia);
+    const pista = crear("p", "pista");
+    pista.setAttribute("aria-live", "polite");
+    const area = crear("div", "area");
+    const saltar = crear("button", "saltar", "Abrir sin jugar");
+    saltar.hidden = true;
+    zona.replaceChildren(titulo, pista, area, saltar);
+    function ganar() {
+      const abiertas = leer();
+      abiertas[carta.dia] = hoy();
+      guardar(abiertas);
+      pintar();
+      mostrarCarta(carta);
+      lluvia(carta.icono);
+    }
+    saltar.onclick = ganar;
+    setTimeout(() => (saltar.hidden = false), 25000);
+    JUEGOS[juegoDe(carta.dia)](area, pista, ganar);
+  }
+
   function abrir(carta) {
     const abiertas = leer();
     const ahora = hoy();
@@ -42,23 +242,53 @@
       avisar("Todavía no. Esta se abre el " + carta.dia + " de diciembre 🔒");
       return;
     }
-    if (!abiertas[carta.dia]) {
-      if (CONFIG.unoPorDia && Object.values(abiertas).includes(ahora)) {
-        avisar("Ya abriste tu regalo de hoy. Vuelve mañana 💛");
-        return;
-      }
-      abiertas[carta.dia] = ahora;
-      guardar(abiertas);
-      pintar();
+    if (!abiertas[carta.dia] && CONFIG.unoPorDia && Object.values(abiertas).includes(ahora)) {
+      avisar("Ya abriste tu regalo de hoy. Vuelve mañana 💛");
+      return;
     }
-    $("icono").textContent = carta.icono;
-    $("fecha").textContent = carta.dia + " de diciembre, para " + CONFIG.paraQuien;
-    $("titulo").textContent = carta.titulo;
-    $("texto").textContent = carta.texto;
-    $("firma").textContent = CONFIG.firma;
-    $("carta").showModal();
-    $("carta").scrollTop = 0;
+    dialogo.showModal();
+    if (abiertas[carta.dia]) mostrarCarta(carta);
+    else jugar(carta);
   }
+  dialogo.addEventListener("close", () => { limpiar(); zona.replaceChildren(); });
+
+  // ---------- entrada por usuario ----------
+  const entrada = crear("dialog", "entrada");
+  const formulario = crear("form");
+  const campoNombre = crear("input");
+  campoNombre.required = true;
+  campoNombre.maxLength = 20;
+  campoNombre.placeholder = "Tu nombre";
+  campoNombre.setAttribute("aria-label", "Tu nombre");
+  const entrar = crear("button", "", "Entrar");
+  entrar.type = "submit";
+  formulario.append(
+    crear("div", "grande", "💌"), crear("h2", "", "¿Quién abre los regalos?"),
+    crear("p", "", "Escribe tu nombre. Tus regalos se guardan solo para ti."),
+    campoNombre, entrar
+  );
+  entrada.append(formulario);
+  document.body.append(entrada);
+  const cambiar = crear("button", "cambiar", "Cambiar de usuario");
+  document.querySelector("main").append(cambiar);
+
+  function saludar() {
+    $("saludo").textContent = usuario ? "Hola, " + usuario + ". Hay un regalo para cada día." : "";
+  }
+  function pedirNombre() { campoNombre.value = ""; entrada.showModal(); }
+  formulario.onsubmit = (e) => {
+    e.preventDefault();
+    const nombre = campoNombre.value.trim();
+    if (!nombre) return;
+    usuario = nombre;
+    memoria = {};
+    try { localStorage.setItem(BASE + "-usuario", usuario); } catch (err) { /* modo privado */ }
+    entrada.close();
+    saludar();
+    pintar();
+  };
+  entrada.addEventListener("cancel", (e) => e.preventDefault());
+  cambiar.onclick = pedirNombre;
 
   // 31 puntos repartidos de forma pareja sobre un corazón
   function puntosCorazon(n) {
@@ -154,7 +384,7 @@
     }
   }
 
-  $("saludo").textContent = "Para " + CONFIG.paraQuien + ": una cartita cada día.";
+  saludar();
   if (prueba) {
     $("prueba").hidden = false;
     $("prueba").textContent = "Modo prueba: como si fuera " + prueba;
@@ -170,4 +400,5 @@
   document.addEventListener("visibilitychange", revisar);
 
   pintar();
+  if (!usuario) pedirNombre();
 })();
