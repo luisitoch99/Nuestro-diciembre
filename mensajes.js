@@ -6,7 +6,7 @@ const CONFIG = {
   clave: "Amorcito",                // CÁMBIALA: algo que solo ella sepa
   ayuda: "Piensa en cómo te llamo yo en las mañanas💛", // aparece si falla 3 veces
   unoPorDia: false,                // true = solo UN regalo nuevo cada día
-  fechaDePrueba: " "                // para probar: "2026-12-25". DÉJALO VACÍO al publicar
+  fechaDePrueba: ""                // para probar: "2026-12-25". DÉJALO VACÍO al publicar
 };
 
 const CARTAS = [
