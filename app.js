@@ -2,12 +2,9 @@
   const $ = (id) => document.getElementById(id);
   const SVG = "http://www.w3.org/2000/svg";
   const prueba = CONFIG.fechaDePrueba;
-  // Cada usuario tiene su propio progreso. El modo prueba guarda aparte.
+   // El progreso se guarda en cada celular. El modo prueba guarda aparte.
   const BASE = "diciembre-" + CONFIG.anio + (prueba ? "-prueba-" + prueba : "");
-  let usuario = "";
-  try { usuario = localStorage.getItem(BASE + "-usuario") || ""; } catch (e) { /* modo privado */ }
-  const clave = () => BASE + "-" + usuario.toLowerCase()
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  const clave = () => BASE;
 
   // Fecha de hoy en hora de Ecuador, como "2026-12-01"
   function hoy() {
@@ -252,44 +249,55 @@
   }
   dialogo.addEventListener("close", () => { limpiar(); zona.replaceChildren(); });
 
-  // ---------- entrada por usuario ----------
+    // ---------- candado: solo para ella ----------
+  const limpio = (t) => String(t).toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, "");
+  const principal = document.querySelector("main");
   const entrada = crear("dialog", "entrada");
   const formulario = crear("form");
-  const campoNombre = crear("input");
-  campoNombre.required = true;
-  campoNombre.maxLength = 20;
-  campoNombre.placeholder = "Tu nombre";
-  campoNombre.setAttribute("aria-label", "Tu nombre");
-  const entrar = crear("button", "", "Entrar");
+  const respuesta = crear("input");
+  respuesta.required = true;
+  respuesta.autocomplete = "off";
+  respuesta.placeholder = "Tu respuesta";
+  respuesta.setAttribute("aria-label", CONFIG.pregunta);
+  const error = crear("p");
+  error.setAttribute("role", "alert");
+  error.style.color = "#a8445c";
+  error.style.marginBottom = "12px";
+  const entrar = crear("button", "", "Abrir mi regalo");
   entrar.type = "submit";
   formulario.append(
-    crear("div", "grande", "💌"), crear("h2", "", "¿Quién abre los regalos?"),
-    crear("p", "", "Escribe tu nombre. Tus regalos se guardan solo para ti."),
-    campoNombre, entrar
+    crear("div", "grande", "🔐"), crear("h2", "", "Esto es solo para ti"),
+    crear("p", "", CONFIG.pregunta), respuesta, error, entrar
   );
   entrada.append(formulario);
   document.body.append(entrada);
-  const cambiar = crear("button", "cambiar", "Cambiar de usuario");
-  document.querySelector("main").append(cambiar);
 
   function saludar() {
-    $("saludo").textContent = usuario ? "Hola, " + usuario + ". Hay un regalo para cada día." : "";
+    $("saludo").textContent = "Para " + CONFIG.paraQuien + ": una cartita cada día.";
   }
-  function pedirNombre() { campoNombre.value = ""; entrada.showModal(); }
+  function revisarCandado() {
+    let guardada = "";
+    try { guardada = localStorage.getItem(BASE + "-llave") || ""; } catch (e) { /* modo privado */ }
+    if (limpio(guardada) === limpio(CONFIG.clave)) return;
+    principal.hidden = true;
+    entrada.showModal();
+  }
+  let fallos = 0;
   formulario.onsubmit = (e) => {
     e.preventDefault();
-    const nombre = campoNombre.value.trim();
-    if (!nombre) return;
-    usuario = nombre;
-    memoria = {};
-    try { localStorage.setItem(BASE + "-usuario", usuario); } catch (err) { /* modo privado */ }
+    if (limpio(respuesta.value) !== limpio(CONFIG.clave)) {
+      fallos++;
+      error.textContent = fallos >= 3 ? CONFIG.ayuda : "Mmm, esa no es. Intenta otra vez.";
+      respuesta.value = "";
+      return;
+    }
+    try { localStorage.setItem(BASE + "-llave", respuesta.value); } catch (err) { /* modo privado */ }
+    principal.hidden = false;
     entrada.close();
-    saludar();
-    pintar();
   };
   entrada.addEventListener("cancel", (e) => e.preventDefault());
-  cambiar.onclick = pedirNombre;
-
+  entrada.addEventListener("close", () => { if (principal.hidden) entrada.showModal(); });
   // 31 puntos repartidos de forma pareja sobre un corazón
   function puntosCorazon(n) {
     const curva = [];
