@@ -21,6 +21,7 @@
   let memoria = {};
   function leer() {
     try { return JSON.parse(localStorage.getItem(clave())) || {}; } catch (e) { return memoria; }
+    
   }
   function guardar(abiertas) {
     memoria = abiertas;
