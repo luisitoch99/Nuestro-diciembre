@@ -1,6 +1,6 @@
 const CONFIG = {
   anio: 2026,
-  paraQuien: "mi amor",            // su nombre o apodo
+  paraQuien: "Mi amor",            // su nombre o apodo
   firma: "Quien te quiere mucho",  // tu nombre o apodo
   pregunta: "¿Cómo te digo de cariño?", // lo que ella verá al entrar
   clave: "Amorcito",                // CÁMBIALA: algo que solo ella sepa
