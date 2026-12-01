@@ -438,6 +438,6 @@
   setInterval(revisar, 20000);
   document.addEventListener("visibilitychange", revisar);
 
- pintar();
-if (!usuario) pedirNombre();
+   pintar();
+  revisarCandado();
 })();
