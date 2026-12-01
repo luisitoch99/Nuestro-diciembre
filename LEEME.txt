@@ -1,0 +1,19 @@
+CÓMO PUBLICARLO EN GITHUB PAGES
+
+1. Abre mensajes.js y cambia "paraQuien" y "firma". Revisa las 31 cartas.
+2. En github.com crea un repositorio nuevo (ej: nuestro-diciembre), público.
+3. "Add file" > "Upload files": sube index.html, estilos.css, app.js y mensajes.js
+   (los archivos sueltos, no el .zip) y pulsa "Commit changes".
+4. Settings > Pages > Source: "Deploy from a branch" > rama main, carpeta / (root) > Save.
+5. Espera unos minutos. Tu link: https://TU-USUARIO.github.io/nuestro-diciembre/
+
+PARA PROBAR
+En mensajes.js pon fechaDePrueba: "2026-12-25" y abre index.html en tu compu.
+Antes de publicar vuelve a dejarlo así: fechaDePrueba: ""
+
+TEN EN CUENTA
+- Lo abierto se guarda en el navegador de su celular. Que use siempre el mismo
+  (Chrome o Safari), no el navegador interno de WhatsApp o TikTok, ni modo incógnito.
+  Si borra los datos del navegador, las cartas vuelven a "sin abrir".
+- El repositorio es público: quien lo mire puede leer las cartas futuras.
+  No le pases el link del repositorio, solo el de la página. No pongas datos privados.

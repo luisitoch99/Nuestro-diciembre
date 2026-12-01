@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#141c3a">
+  <title>Nuestro diciembre</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💛</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Young+Serif&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <main>
+    <p id="prueba" class="prueba" hidden></p>
+    <header>
+      <h1>Nuestro diciembre</h1>
+      <p id="saludo"></p>
+    </header>
+
+    <svg id="cielo" viewBox="0 0 340 300" role="img"></svg>
+    <p id="contador" class="contador"></p>
+
+    <section aria-label="Calendario de diciembre">
+      <div class="semana" aria-hidden="true">
+        <span>Lu</span><span>Ma</span><span>Mi</span><span>Ju</span><span>Vi</span><span>Sá</span><span>Do</span>
+      </div>
+      <div id="calendario" class="calendario"></div>
+    </section>
+
+    <p id="aviso" class="aviso" role="status" aria-live="polite"></p>
+  </main>
+
+  <dialog id="carta" aria-labelledby="titulo">
+    <div class="icono" id="icono" aria-hidden="true"></div>
+    <p class="fecha" id="fecha"></p>
+    <h2 id="titulo"></h2>
+    <p id="texto" class="texto"></p>
+    <p id="firma" class="firma"></p>
+    <button type="button" id="cerrar">Cerrar carta</button>
+  </dialog>
+
+  <script src="mensajes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
