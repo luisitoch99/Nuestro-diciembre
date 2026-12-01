@@ -3,10 +3,10 @@ const CONFIG = {
   paraQuien: "mi amor",            // su nombre o apodo
   firma: "Quien te quiere mucho",  // tu nombre o apodo
   pregunta: "¿Cómo te digo de cariño?", // lo que ella verá al entrar
-  clave: "Prueba",                // CÁMBIALA: algo que solo ella sepa
+  clave: "Amorcito",                // CÁMBIALA: algo que solo ella sepa
   ayuda: "Piensa en cómo te llamo yo en las mañanas💛", // aparece si falla 3 veces
   unoPorDia: false,                // true = solo UN regalo nuevo cada día
-  fechaDePrueba: "2026-12-31"                // para probar: "2026-12-25". DÉJALO VACÍO al publicar
+  fechaDePrueba: ""                // para probar: "2026-12-25". DÉJALO VACÍO al publicar
 };
 
 const CARTAS = [
