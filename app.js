@@ -56,6 +56,12 @@
   function limpiar() { relojes.forEach(clearTimeout); relojes = []; }
 
   // ---------- los 5 juegos ----------
+  // Evita que al mantener el dedo se seleccione texto o salga el menú de copiar
+  function sinSeleccion(el) {
+    el.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("selectstart", (e) => e.preventDefault());
+  }
   const JUEGOS = {
     caja(area, pista, ganar) {
       pista.textContent = "Toca la caja 5 veces para romper la envoltura";
@@ -81,24 +87,39 @@
       lienzo.width = 260; lienzo.height = 180;
       marco.append(crear("span", "", "💝"), lienzo);
       area.append(marco);
-      const c = lienzo.getContext("2d");
+      const c = lienzo.getContext("2d", { willReadFrequently: true });
+      sinSeleccion(marco);
       c.fillStyle = "#c9a45c"; c.fillRect(0, 0, 260, 180);
       c.fillStyle = "#2b2540"; c.font = "600 20px sans-serif"; c.textAlign = "center";
       c.fillText("Raspa aquí ✨", 130, 96);
       c.globalCompositeOperation = "destination-out";
-      let raspando = false, listo = false;
-      function raspar(e) {
-        if (!raspando || listo) return;
-        const r = lienzo.getBoundingClientRect();
-        c.beginPath();
-        c.arc((e.clientX - r.left) * 260 / r.width, (e.clientY - r.top) * 180 / r.height, 24, 0, 7);
-        c.fill();
+      let raspando = false, listo = false, anterior = null;
+      function revisarRaspado() {
         const px = c.getImageData(0, 0, 260, 180).data;
         let vacios = 0, total = 0;
         for (let i = 3; i < px.length; i += 64) { total++; if (px[i] === 0) vacios++; }
-        if (vacios / total > 0.5) { listo = true; lienzo.style.opacity = 0; luego(ganar, 900); }
+        if (vacios / total > 0.45) { listo = true; lienzo.style.opacity = 0; luego(ganar, 900); }
       }
-      lienzo.onpointerdown = (e) => { raspando = true; lienzo.setPointerCapture(e.pointerId); raspar(e); };
+      function raspar(e) {
+        if (!raspando || listo) return;
+        const r = lienzo.getBoundingClientRect();
+        const x = (e.clientX - r.left) * 260 / r.width;
+        const y = (e.clientY - r.top) * 180 / r.height;
+        // Une cada punto con el anterior para que no queden huecos al raspar rápido
+        c.lineWidth = 48; c.lineCap = "round";
+        c.beginPath();
+        c.moveTo(...(anterior || [x, y]));
+        c.lineTo(x + 0.1, y);
+        c.stroke();
+        anterior = [x, y];
+        revisarRaspado();
+      }
+      lienzo.onpointerdown = (e) => {
+        e.preventDefault();
+        raspando = true; anterior = null;
+        lienzo.setPointerCapture(e.pointerId);
+        raspar(e);
+      };
       lienzo.onpointermove = raspar;
       lienzo.onpointerup = lienzo.onpointercancel = () => (raspando = false);
     },
@@ -113,12 +134,16 @@
         b.style.top = Math.random() * 72 + "%";
       }
       function huir() { if (n < 5) { mover(); luego(huir, 1100); } }
-      b.onclick = () => {
+      function tocar() {
         if (n >= 5) return;
         n++;
         pista.textContent = n < 5 ? "Llevas " + n + " de 5" : "¡Es todo tuyo!";
         if (n < 5) mover(); else luego(ganar, 700);
-      };
+      }
+      // Cuenta apenas se toca; "detail 0" es el teclado
+      b.onpointerdown = (e) => { e.preventDefault(); tocar(); };
+      b.onclick = (e) => { if (e.detail === 0) tocar(); };
+      sinSeleccion(campo);
       campo.append(b);
       area.append(campo);
       huir();
@@ -168,11 +193,16 @@
         limpiar();
         apretando = false; barra.value = 0; b.style.transform = "";
       };
-      b.onpointerdown = empezar;
-      b.onpointerup = b.onpointerleave = b.onpointercancel = soltar;
+      b.onpointerdown = (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId); // sigue contando aunque el dedo se mueva
+        empezar();
+      };
+      b.onpointerup = b.onpointercancel = b.onlostpointercapture = b.onblur = soltar;
       b.onkeydown = (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); empezar(); } };
       b.onkeyup = soltar;
-      b.oncontextmenu = (e) => e.preventDefault();
+      sinSeleccion(b);
       area.append(b, barra);
     }
   };
